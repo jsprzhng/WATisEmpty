@@ -234,9 +234,18 @@ def check_guards(page: Page, dialogs: list[str]):
     if host != QUEST_HOST:
         raise StopScrape(f"Redirected away from Quest to {host or page.url!r} "
                          "(session timeout or login page?)")
-    if re.search(r"cmd=(login|logout|expire)", page.url, re.I):
-        raise StopScrape(f"Quest sent us to a login/expired page: {page.url}")
+    # Quest keeps "cmd=login" in the URL even after a successful sign-in, so
+    # only logout/expire in the URL count; a real login page is detected by
+    # its password field below.
+    if re.search(r"cmd=(logout|expire)", page.url, re.I):
+        raise StopScrape(f"Quest sent us to a signed-out/expired page: {page.url}")
     for fr in page.frames:
+        try:
+            pw_field = fr.query_selector('input[type="password"]')
+        except PWError:
+            pw_field = None
+        if pw_field and pw_field.is_visible():
+            raise StopScrape("A login form is showing (not logged in, or session timed out)")
         src = (fr.url or "").lower()
         if any(k in src for k in ("recaptcha", "hcaptcha", "turnstile", "captcha")):
             raise StopScrape("CAPTCHA frame detected")
