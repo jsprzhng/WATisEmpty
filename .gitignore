@@ -19,3 +19,7 @@ Thumbs.db
 
 # Pipeline raw API response cache
 pipeline/cache/
+
+# Quest scraping: browser profile (session cookies) and scraped data stay local
+pipeline/.quest-profile/
+data/
