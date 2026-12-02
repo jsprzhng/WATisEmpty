@@ -16,3 +16,6 @@ android/.idea/
 # OS junk
 .DS_Store
 Thumbs.db
+
+# Pipeline raw API response cache
+pipeline/cache/
