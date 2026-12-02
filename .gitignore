@@ -1,0 +1,18 @@
+# secrets
+.env
+
+# Python
+__pycache__/
+.venv/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# OS junk
+.DS_Store
+Thumbs.db
