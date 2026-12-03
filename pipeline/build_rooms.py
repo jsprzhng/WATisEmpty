@@ -27,7 +27,7 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_DIR / "data" / "rooms.json"
 # Bundled into the APK; gitignored. Rebuild/Run in Android Studio to update the phone.
 APP_ASSET = REPO_DIR / "android" / "app" / "src" / "main" / "assets" / "rooms.json"
-DEFAULT_BUILDINGS = ["E5", "E7", "MC", "DC", "RCH", "PHY", "STC"]
+DEFAULT_BUILDINGS = ["E5", "PSE", "MC", "DC", "RCH", "PHY", "STC"]  # PSE = former E7
 
 # Important-date names (or types) that mean "no classes that day".
 CLOSED_DATE_NAMES = ("reading week", "pre-examination study days")

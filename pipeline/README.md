@@ -58,8 +58,8 @@ add/drop deadline. To refresh, delete `pipeline/cache/quest/<term>/` first
 
 ## Options
 
-- `build_rooms.py --buildings MC,DC,E7` keeps only those buildings
-  (default `E5,E7,MC,DC,RCH,PHY,STC`); `--all-buildings` keeps every room.
+- `build_rooms.py --buildings MC,DC,PSE` keeps only those buildings
+  (default `E5,PSE,MC,DC,RCH,PHY,STC`; PSE is the former E7); `--all-buildings` keeps every room.
   Changing buildings doesn't need a new sweep.
 - `build_rooms.py --allow-partial` builds from an unfinished sweep (rooms used
   only by unswept subjects would wrongly look free).
