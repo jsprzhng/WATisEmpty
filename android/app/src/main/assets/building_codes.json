@@ -1,0 +1,215 @@
+{
+ "_comment": "Quest building code -> OSM feature ids in buildings.geojson. Edit by hand; fetch_buildings.py only adds missing codes.",
+ "codes": {
+  "AL": {
+   "osm": [
+    "way/43250619"
+   ],
+   "name": "Arts Lecture Hall"
+  },
+  "B1": {
+   "osm": [
+    "way/43250632"
+   ],
+   "name": "Biology 1"
+  },
+  "B2": {
+   "osm": [
+    "way/43250628"
+   ],
+   "name": "Biology 2"
+  },
+  "BMH": {
+   "osm": [
+    "way/43250643"
+   ],
+   "name": "B.C. Matthews Hall"
+  },
+  "C2": {
+   "osm": [
+    "way/43250634"
+   ],
+   "name": "Chemistry 2"
+  },
+  "CGR": {
+   "osm": [
+    "way/43250610"
+   ],
+   "name": "Conrad Grebel University College"
+  },
+  "CPH": {
+   "osm": [
+    "way/43250635"
+   ],
+   "name": "Carl A. Pollock Hall"
+  },
+  "DC": {
+   "osm": [
+    "relation/8765264"
+   ],
+   "name": "William G. Davis Computer Research Centre"
+  },
+  "DWE": {
+   "osm": [
+    "way/147379102"
+   ],
+   "name": "Douglas Wright Engineering Building"
+  },
+  "E2": {
+   "osm": [
+    "way/43250604"
+   ],
+   "name": "Engineering 2"
+  },
+  "E3": {
+   "osm": [
+    "way/43250605"
+   ],
+   "name": "Engineering 3"
+  },
+  "E5": {
+   "osm": [
+    "way/51125806"
+   ],
+   "name": "Engineering 5"
+  },
+  "E6": {
+   "osm": [
+    "way/158807251"
+   ],
+   "name": "Engineering 6"
+  },
+  "EC5": {
+   "osm": [
+    "way/59036407"
+   ],
+   "name": "East Campus 5"
+  },
+  "ECH": {
+   "osm": [
+    "way/43250646"
+   ],
+   "name": "East Campus Hall"
+  },
+  "EIT": {
+   "osm": [
+    "way/188703119"
+   ],
+   "name": "Centre for Environmental and Information Technology"
+  },
+  "ESC": {
+   "osm": [
+    "way/43250629"
+   ],
+   "name": "Earth Sciences & Chemistry"
+  },
+  "EV1": {
+   "osm": [
+    "way/48359807"
+   ],
+   "name": "Environment 1"
+  },
+  "EV2": {
+   "osm": [
+    "way/48359806"
+   ],
+   "name": "Environment 2"
+  },
+  "EV3": {
+   "osm": [
+    "way/167411346"
+   ],
+   "name": "Environment 3"
+  },
+  "HH": {
+   "osm": [
+    "way/43250624"
+   ],
+   "name": "J. G. Hagey Hall of the Humanities"
+  },
+  "M3": {
+   "osm": [
+    "way/1342934521"
+   ],
+   "name": "Mathematics 3"
+  },
+  "MC": {
+   "osm": [
+    "way/43250630"
+   ],
+   "name": "Mathematics & Computer"
+  },
+  "ML": {
+   "osm": [
+    "way/43250621"
+   ],
+   "name": "Modern Languages"
+  },
+  "OPT": {
+   "osm": [
+    "way/43250638"
+   ],
+   "name": "School of Optometry & Vision Science"
+  },
+  "PAS": {
+   "osm": [
+    "way/43250606"
+   ],
+   "name": "Psychology, Anthropology & Sociology"
+  },
+  "PHY": {
+   "osm": [
+    "way/43250631"
+   ],
+   "name": "Physics"
+  },
+  "PSE": {
+   "osm": [
+    "way/382735686"
+   ],
+   "name": "Pearl Sullivan Engineering Building"
+  },
+  "QNC": {
+   "osm": [
+    "way/182091547"
+   ],
+   "name": "Mike & Ophelia Lazaridis Quantum Nano Centre"
+  },
+  "RAC": {
+   "osm": [
+    "way/175808262"
+   ],
+   "name": "Research Advancement Centre"
+  },
+  "RCH": {
+   "osm": [
+    "way/43250607"
+   ],
+   "name": "J. R. Coutts Engineering Lecture Hall"
+  },
+  "REN": {
+   "osm": [
+    "way/1246717243"
+   ],
+   "name": "Renison University College"
+  },
+  "SJ2": {
+   "osm": [
+    "way/382758901"
+   ],
+   "name": "St. Jerome's Academic Centre SJ2"
+  },
+  "STC": {
+   "osm": [
+    "way/370204260"
+   ],
+   "name": "Science Teaching Complex"
+  },
+  "UTD": {
+   "osm": [
+    "way/43250608"
+   ],
+   "name": "United College"
+  }
+ }
+}
