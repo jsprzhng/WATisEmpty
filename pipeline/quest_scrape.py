@@ -160,7 +160,7 @@ def parse_dates(s: str) -> dict:
 
 
 SECTION_RE = re.compile(r"(\d{3})\s*-\s*([A-Z]{3})|([A-Z]{3})\s+(\d{3})")
-COURSE_RE = re.compile(r"^\s*([A-Z]{2,6})\s+(\d{2,4}[A-Z]{0,2})\b")
+COURSE_RE = re.compile(r"^\s*([A-Z]{2,8})\s+(\d{1,4}[A-Z]{0,2})\b")   # e.g. "ME 100", "PD 1"
 
 
 def parse_section(s: str) -> tuple[str | None, str | None]:
@@ -208,7 +208,7 @@ def rows_from_raw(raw_sections: list[dict]) -> tuple[list[dict], list[str]]:
                    "raw": {"daytime": dt, "room": rm, "dates": ds}}
             if dt and dt.upper() != "TBA" and row["start"] is None:
                 warnings.append(f"{course} {section}: unparsed day/time {dt!r}")
-            if ds and row["startDate"] is None:
+            if ds and ds.upper() != "TBA" and row["startDate"] is None:
                 warnings.append(f"{course} {section}: unparsed dates {ds!r}")
             rows.append(row)
     return rows, warnings
