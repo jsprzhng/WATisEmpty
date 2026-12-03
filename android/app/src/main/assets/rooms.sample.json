@@ -1,0 +1,19 @@
+{
+ "generatedAt": "2000-01-01T00:00:00Z",
+ "termCode": "0000",
+ "closedDates": [
+  {"date": "2000-01-03", "name": "FAKE holiday (sample data)"}
+ ],
+ "rooms": {
+  "TEST 101": [
+   {"days": ["Mo", "We", "Fr"], "start": "09:30", "end": "10:20", "startDate": "2000-01-01", "endDate": "2099-12-31", "component": "LEC", "course": "FAKE 100"},
+   {"days": ["Tu", "Th"], "start": "13:00", "end": "14:20", "startDate": "2000-01-01", "endDate": "2099-12-31", "component": "TUT", "course": "FAKE 100"}
+  ],
+  "TEST 102": [
+   {"days": ["Mo", "Tu", "We", "Th", "Fr"], "start": "11:30", "end": "12:20", "startDate": "2000-01-01", "endDate": "2099-12-31", "component": "LEC", "course": "FAKE 200"}
+  ],
+  "SAMPLE 1": [
+   {"days": ["Th"], "start": "18:00", "end": "20:50", "startDate": "2000-01-01", "endDate": "2099-12-31", "component": "LAB", "course": "FAKE 300"}
+  ]
+ }
+}
