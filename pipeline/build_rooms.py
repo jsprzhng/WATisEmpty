@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
@@ -24,6 +25,8 @@ from uwapi import UWApi
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO_DIR / "data" / "rooms.json"
+# Bundled into the APK; gitignored. Rebuild/Run in Android Studio to update the phone.
+APP_ASSET = REPO_DIR / "android" / "app" / "src" / "main" / "assets" / "rooms.json"
 DEFAULT_BUILDINGS = ["E5", "E7", "MC", "DC", "RCH", "PHY", "STC"]
 
 # Important-date names (or types) that mean "no classes that day".
@@ -82,7 +85,10 @@ def main():
     g.add_argument("--buildings", default=",".join(DEFAULT_BUILDINGS),
                    help=f"comma-separated building codes to keep (default {','.join(DEFAULT_BUILDINGS)})")
     g.add_argument("--all-buildings", action="store_true", help="keep rooms in every building")
-    ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    ap.add_argument("--out", type=Path, default=DEFAULT_OUT,
+                    help="output file; only the default data/rooms.json is copied into the app")
+    ap.add_argument("--no-app-copy", action="store_true",
+                    help=f"don't copy the result to {APP_ASSET.relative_to(REPO_DIR)}")
     ap.add_argument("--allow-partial", action="store_true",
                     help="build even if some subjects haven't been swept yet "
                          "(rooms used only by missing subjects would look free)")
@@ -156,10 +162,17 @@ def main():
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    copied = False
+    if args.out.resolve() == DEFAULT_OUT.resolve() and not args.no_app_copy:
+        APP_ASSET.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(args.out, APP_ASSET)
+        copied = True
 
     kept = sum(len(v) for v in out_rooms.values())
     seen_buildings = Counter(r.split()[0] for r in out_rooms)
     print(f"Wrote {args.out}")
+    if copied:
+        print(f"Copied to {APP_ASSET} - click Run in Android Studio to put it on your phone.")
     print(f"Term {term_code} ({term['name']}): {len(files)} subject files "
           f"({', '.join(f'{n} {k}' for k, n in statuses.items())})"
           + (f", {len(missing)} subjects MISSING" if missing else ""))
