@@ -47,7 +47,12 @@ private enum class Tab(val label: String, val icon: Int) {
 /** App shell: top bar, sample-data banner, bottom navigation. [now] ticks every minute. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
+fun WatIsEmptyApp(
+    loaded: LoadedRooms,
+    now: ZonedDateTime,
+    themeMode: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+) {
     val availability = remember(loaded) { Availability(loaded.data) }
     val statuses = remember(availability, now) { availability.statuses(now) }
     val dayInfo = remember(availability, now.toLocalDate()) { availability.dayInfo(now.toLocalDate()) }
@@ -73,16 +78,19 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
     Scaffold(
         topBar = {
             Column {
-                TopAppBar(title = {
-                    Column {
-                        Text("WATisEmpty", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Data from ${formatGeneratedAt(loaded.data.generatedAt, now.toInstant())}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                })
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("WATisEmpty", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Data from ${formatGeneratedAt(loaded.data.generatedAt, now.toInstant())}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = { ThemeMenuButton(themeMode, onThemeChange) },
+                )
                 if (loaded.isSample) SampleDataBanner()
             }
         },

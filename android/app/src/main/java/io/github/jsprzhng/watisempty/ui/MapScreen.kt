@@ -12,7 +12,6 @@ import android.location.LocationManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,11 +86,11 @@ fun MapScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f   // the app theme, not the phone's
     val summaries = remember(statuses) { summarizeBuildings(statuses) }
     val onTap by rememberUpdatedState(onSelect)
 
-    val map = remember { CampusMap(context, dark) { code -> onTap(code) } }
+    val map = remember { CampusMap(context) { code -> onTap(code) } }
 
     // MapView lifecycle: resume/pause with the activity, save the camera when leaving the tab.
     val owner = context as? LifecycleOwner
@@ -122,7 +122,7 @@ fun MapScreen(
     Box(modifier.fillMaxSize()) {
         AndroidView(
             factory = { map.view },
-            update = { map.render(buildings, summaries) },
+            update = { map.setDark(dark); map.render(buildings, summaries) },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -218,7 +218,7 @@ private fun hasLocationPermission(context: Context) =
     }
 
 /** The osmdroid MapView plus our overlays. Plain View code; Compose drives it via [render]. */
-private class CampusMap(private val context: Context, dark: Boolean, private val onBuildingTap: (String) -> Unit) {
+private class CampusMap(private val context: Context, private val onBuildingTap: (String) -> Unit) {
     private val density = context.resources.displayMetrics.density
     private val polygons = LinkedHashMap<String, List<Polygon>>()
     private val labels = LabelOverlay(density)
@@ -243,10 +243,19 @@ private class CampusMap(private val context: Context, dark: Boolean, private val
             setScrollableAreaLimitDouble(CAMPUS_BOUNDS)
             controller.setZoom(MapCamera.zoom)
             controller.setCenter(MapCamera.center)
-            if (dark) overlayManager.tilesOverlay.setColorFilter(TilesOverlay.INVERT_COLORS)
             overlays.add(labels)
             overlays.add(CopyrightOverlay(context))                   // "© OpenStreetMap contributors"
         }
+    }
+
+    private var dark: Boolean? = null
+
+    /** Dark theme shows inverted (dark) map tiles. */
+    fun setDark(value: Boolean) {
+        if (value == dark) return
+        dark = value
+        view.overlayManager.tilesOverlay.setColorFilter(if (value) TilesOverlay.INVERT_COLORS else null)
+        view.invalidate()
     }
 
     fun saveCamera() {

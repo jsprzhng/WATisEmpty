@@ -1,15 +1,19 @@
 package io.github.jsprzhng.watisempty
 
 import android.os.Bundle
+import android.graphics.Color
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -22,6 +26,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.github.jsprzhng.watisempty.data.LoadedRooms
 import io.github.jsprzhng.watisempty.data.RoomsRepository
 import io.github.jsprzhng.watisempty.logic.TORONTO
+import io.github.jsprzhng.watisempty.ui.ThemePrefs
 import io.github.jsprzhng.watisempty.ui.WatIsEmptyApp
 import io.github.jsprzhng.watisempty.ui.theme.WATisEMPTYTheme
 import kotlinx.coroutines.Dispatchers
@@ -49,8 +54,18 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val themePrefs = ThemePrefs(this)
+        val themeMode = mutableStateOf(themePrefs.mode)
+
         setContent {
-            WATisEMPTYTheme {
+            val dark = themeMode.value.isDark(isSystemInDarkTheme())
+            // Status/navigation bar icons follow the app's theme, not just the phone's.
+            DisposableEffect(dark) {
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose {}
+            }
+            WATisEMPTYTheme(darkTheme = dark) {
                 val state by produceState<Result<LoadedRooms>?>(null) {
                     value = withContext(Dispatchers.IO) {
                         runCatching { RoomsRepository.load(applicationContext) }
@@ -60,7 +75,12 @@ class MainActivity : ComponentActivity() {
                 when {
                     result == null -> Centered("Loading rooms…")
                     result.isFailure -> Centered("Couldn't read room data: ${result.exceptionOrNull()?.message}")
-                    else -> WatIsEmptyApp(result.getOrThrow(), now.value)
+                    else -> WatIsEmptyApp(
+                        loaded = result.getOrThrow(),
+                        now = now.value,
+                        themeMode = themeMode.value,
+                        onThemeChange = { themeMode.value = it; themePrefs.mode = it },
+                    )
                 }
             }
         }
