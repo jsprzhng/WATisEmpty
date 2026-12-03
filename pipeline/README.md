@@ -27,7 +27,7 @@ From the repo root (Windows):
 pipeline\sweep_fall2026.cmd
 ```
 
-or, for any term:
+(this builds with `--all-buildings`) or, for any term:
 
 ```
 pipeline/.venv/Scripts/python pipeline/quest_scrape.py --term 1269 --all
