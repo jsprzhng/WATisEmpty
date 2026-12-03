@@ -22,7 +22,7 @@ pipeline/cache/
 
 # Quest scraping: browser profile (session cookies) and scraped data stay local
 pipeline/.quest-profile/
-data/
+/data/
 
 # Real room data bundled into the app at build time; never commit it.
 # (rooms.sample.json next to it IS committed.)
