@@ -1,6 +1,9 @@
 package io.github.jsprzhng.watisempty.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +52,16 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
     val statuses = remember(availability, now) { availability.statuses(now) }
     val dayInfo = remember(availability, now.toLocalDate()) { availability.dayInfo(now.toLocalDate()) }
     var tab by rememberSaveable { mutableStateOf(Tab.Map) }
+
+    // Navigation: Room detail opens over the tabs; back from a room opened on the map
+    // returns to that building's sheet.
+    var openRoom by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheetBuilding by rememberSaveable { mutableStateOf<String?>(null) }
+    var returnToSheet by rememberSaveable { mutableStateOf<String?>(null) }
+    fun openFromMap(room: String) { returnToSheet = sheetBuilding; sheetBuilding = null; openRoom = room }
+    fun openFromList(room: String) { returnToSheet = null; openRoom = room }
+    fun closeRoom() { openRoom = null; sheetBuilding = returnToSheet; returnToSheet = null }
+    BackHandler(enabled = openRoom != null) { closeRoom() }
     val context = LocalContext.current
     val buildings by produceState(emptyList<BuildingShape>()) {
         value = withContext(Dispatchers.IO) {
@@ -56,6 +69,7 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             Column {
@@ -91,17 +105,24 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
                 buildings = buildings,
                 statuses = statuses,
                 dayInfo = dayInfo,
-                onRoomClick = null,      // Room detail arrives at checkpoint 3
+                selectedKey = sheetBuilding,
+                onSelect = { sheetBuilding = it },
+                onRoomClick = ::openFromMap,
                 modifier = content,
             )
             Tab.List -> ListScreen(
                 availability = availability,
                 statuses = statuses,
                 dayInfo = dayInfo,
-                onRoomClick = null,      // Room detail arrives at checkpoint 3
+                onRoomClick = ::openFromList,
                 modifier = content,
             )
         }
+    }
+
+    openRoom?.let { room ->
+        RoomDetailScreen(room = room, availability = availability, now = now, onBack = ::closeRoom)
+    }
     }
 }
 
