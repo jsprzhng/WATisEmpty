@@ -52,6 +52,25 @@ sealed interface DayInfo {
 
 fun buildingOf(room: String): String = room.trim().substringBefore(' ')
 
+/** Per-building counts for the map colours and badges. */
+data class BuildingSummary(val code: String, val free: Int, val busy: Int) {
+    val hasFreeRoom: Boolean get() = free > 0
+}
+
+/** Counts free/busy rooms per building code. Buildings with no rooms in the data are absent. */
+fun summarizeBuildings(statuses: List<RoomStatus>): Map<String, BuildingSummary> =
+    statuses.groupBy { it.building }.mapValues { (code, list) ->
+        val free = list.count { it is RoomStatus.Free }
+        BuildingSummary(code, free = free, busy = list.size - free)
+    }
+
+/** A building's rooms for the map's bottom sheet: free first (by "free until"), then busy (by "free at"). */
+fun roomsInBuilding(statuses: List<RoomStatus>, code: String): Pair<List<RoomStatus.Free>, List<RoomStatus.Busy>> {
+    val mine = statuses.filter { it.building == code }
+    return mine.filterIsInstance<RoomStatus.Free>().sortedWith(Availability.FREE_ORDER) to
+        mine.filterIsInstance<RoomStatus.Busy>().sortedWith(Availability.BUSY_ORDER)
+}
+
 class Availability(data: RoomsData) {
 
     private class ParsedMeeting(
