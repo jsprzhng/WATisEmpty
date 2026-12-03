@@ -42,6 +42,12 @@ pipeline/.venv/Scripts/python pipeline/build_rooms.py --term 1269
    timeout. Everything finished so far is cached, so just run it again and it
    resumes where it left off (you may need to log in again).
 
+4. `build_rooms.py` writes `data/rooms.json` and copies it to
+   `android/app/src/main/assets/rooms.json` (gitignored). Click **Run** in
+   Android Studio to reinstall the app with the new data. Without that file the
+   app uses the committed fake `rooms.sample.json` and shows a
+   "Sample data — run the scraper" banner.
+
 **How long:** roughly 45–75 minutes for ~250 subjects (about 10–15 s per
 search). The terminal shows progress and a live time estimate. Subjects too
 big for one Quest search are split into one search per course, which adds time.
