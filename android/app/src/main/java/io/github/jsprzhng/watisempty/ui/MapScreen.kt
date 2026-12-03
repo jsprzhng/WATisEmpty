@@ -32,11 +32,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,8 +67,6 @@ import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import java.io.File
 
-/** Checkpoint 2: only these buildings are drawn. (E7 is "PSE" in Quest since its renaming.) */
-val MAP_BUILDINGS: Set<String>? = setOf("MC", "DC", "PSE")
 
 private val CAMPUS_CENTER = GeoPoint(43.4710, -80.5435)
 private val CAMPUS_BOUNDS = BoundingBox(43.4800, -80.5330, 43.4625, -80.5590) // N, E, S, W
@@ -85,15 +80,15 @@ fun MapScreen(
     buildings: List<BuildingShape>,
     statuses: List<RoomStatus>,
     dayInfo: DayInfo,
-    onRoomClick: ((String) -> Unit)?,
+    selectedKey: String?,
+    onSelect: (String?) -> Unit,
+    onRoomClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = remember(buildings) { buildings.filter { MAP_BUILDINGS == null || it.code in MAP_BUILDINGS } }
     val summaries = remember(statuses) { summarizeBuildings(statuses) }
-    val onTap by rememberUpdatedState<(String) -> Unit> { selected = it }
+    val onTap by rememberUpdatedState(onSelect)
 
     val map = remember { CampusMap(context, dark) { code -> onTap(code) } }
 
@@ -127,7 +122,7 @@ fun MapScreen(
     Box(modifier.fillMaxSize()) {
         AndroidView(
             factory = { map.view },
-            update = { map.render(shown, summaries) },
+            update = { map.render(buildings, summaries) },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -157,33 +152,30 @@ fun MapScreen(
         }
     }
 
-    val code = selected
-    if (code != null) {
-        ModalBottomSheet(onDismissRequest = { selected = null }) {
-            BuildingSheet(
-                code = code,
-                name = buildings.firstOrNull { it.code == code }?.name.orEmpty(),
-                statuses = statuses,
-                dayInfo = dayInfo,
-                onRoomClick = onRoomClick,
-            )
+    val shape = selectedKey?.let { key -> buildings.firstOrNull { it.key == key } }
+    if (shape != null) {
+        ModalBottomSheet(onDismissRequest = { onSelect(null) }) {
+            BuildingSheet(shape, statuses, dayInfo, onRoomClick)
         }
     }
 }
 
 @Composable
 private fun BuildingSheet(
-    code: String,
-    name: String,
+    shape: BuildingShape,
     statuses: List<RoomStatus>,
     dayInfo: DayInfo,
-    onRoomClick: ((String) -> Unit)?,
+    onRoomClick: (String) -> Unit,
 ) {
-    val (free, busy) = remember(statuses, code) { roomsInBuilding(statuses, code) }
+    val code = shape.code
+    val name = if (shape.title == shape.name) "" else shape.name
+    val (free, busy) = remember(statuses, shape) {
+        if (shape.hasQuestCode) roomsInBuilding(statuses, code) else emptyList<RoomStatus.Free>() to emptyList()
+    }
     LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                Text(code, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(shape.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 if (name.isNotBlank()) Text(name, style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
@@ -205,7 +197,7 @@ private fun BuildingSheet(
                 if (free.isEmpty()) item {
                     Message("Every room in $code has a class right now.", "Try another building nearby.")
                 }
-                items(free, key = { "f-${it.room}" }) { s -> FreeRow(s, onRoomClick?.let { { it(s.room) } }) }
+                items(free, key = { "f-${it.room}" }) { s -> FreeRow(s) { onRoomClick(s.room) } }
                 if (busy.isNotEmpty()) {
                     item {
                         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -213,7 +205,7 @@ private fun BuildingSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
                     }
-                    items(busy, key = { "b-${it.room}" }) { s -> BusyRow(s, onRoomClick?.let { { it(s.room) } }) }
+                    items(busy, key = { "b-${it.room}" }) { s -> BusyRow(s) { onRoomClick(s.room) } }
                 }
             }
         }
@@ -263,9 +255,11 @@ private class CampusMap(private val context: Context, dark: Boolean, private val
     }
 
     fun render(shapes: List<BuildingShape>, summaries: Map<String, BuildingSummary>) {
-        if (polygons.keys.toList() != shapes.map { it.code }) rebuildPolygons(shapes)
-        for ((code, polys) in polygons) {
-            val style = styleFor(summaries[code])
+        if (polygons.keys.toList() != shapes.map { it.key }) rebuildPolygons(shapes)
+        val byKey = shapes.associateBy { it.key }
+        for ((key, polys) in polygons) {
+            val shape = byKey.getValue(key)
+            val style = styleFor(if (shape.hasQuestCode) summaries[shape.code] else null)
             polys.forEach {
                 it.fillPaint.color = style.fill
                 it.outlinePaint.color = style.outline
@@ -283,12 +277,12 @@ private class CampusMap(private val context: Context, dark: Boolean, private val
         // Insert below the labels so text stays on top.
         var index = view.overlays.indexOf(labels).coerceAtLeast(0)
         for (shape in shapes) {
-            polygons[shape.code] = shape.footprints.map { fp ->
+            polygons[shape.key] = shape.footprints.map { fp ->
                 Polygon(view).apply {
                     points = fp.outer.map(LatLon::toGeo)
                     holes = fp.holes.map { h -> h.map(LatLon::toGeo) }
                     infoWindow = null
-                    setOnClickListener { _, _, _ -> onBuildingTap(shape.code); true }
+                    setOnClickListener { _, _, _ -> onBuildingTap(shape.key); true }
                 }.also { view.overlays.add(index++, it) }
             }
         }
@@ -333,6 +327,8 @@ private class LabelOverlay(private val density: Float) : Overlay() {
         style = Paint.Style.STROKE; strokeWidth = 3 * density; color = 0xFFFFFFFF.toInt()
     }
     private val badgeText = Paint(text).apply { textSize = 11 * density }
+    private val minorText = Paint(text).apply { textSize = 11 * density; color = 0xFF616161.toInt() }
+    private val minorHalo = Paint(halo).apply { textSize = 11 * density; strokeWidth = 2.5f * density }
     private val badgeFill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val pt = Point()
     private val rect = RectF()
@@ -340,7 +336,16 @@ private class LabelOverlay(private val density: Float) : Overlay() {
     override fun draw(canvas: Canvas, mapView: MapView, shadow: Boolean) {
         if (shadow || mapView.zoomLevelDouble < 15.5) return
         val proj = mapView.projection
-        for (shape in shapes) {
+        val zoomedIn = mapView.zoomLevelDouble >= 17.0
+        for (shape in shapes.sortedBy { it.hasQuestCode }) {
+            if (!shape.hasQuestCode) {
+                if (!zoomedIn || shape.code.isBlank()) continue
+                proj.toPixels(GeoPoint(shape.labelPoint.lat, shape.labelPoint.lon), pt)
+                val y = pt.y.toFloat() + minorText.textSize / 3
+                canvas.drawText(shape.code, pt.x.toFloat(), y, minorHalo)
+                canvas.drawText(shape.code, pt.x.toFloat(), y, minorText)
+                continue
+            }
             proj.toPixels(GeoPoint(shape.labelPoint.lat, shape.labelPoint.lon), pt)
             val x = pt.x.toFloat(); val y = pt.y.toFloat() + text.textSize / 3
             canvas.drawText(shape.code, x, y, halo)

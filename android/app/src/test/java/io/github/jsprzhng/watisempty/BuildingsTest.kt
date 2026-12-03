@@ -12,10 +12,22 @@ import java.time.LocalTime
 
 class BuildingsTest {
     private val assets = File("src/main/assets")
-    private val shapes = BuildingsRepository.parse(
+    private val all = BuildingsRepository.parse(
         File(assets, BuildingsRepository.GEOJSON_ASSET).readText(),
         File(assets, BuildingsRepository.CODES_ASSET).readText(),
-    ).associateBy { it.code }
+    )
+    private val shapes = all.filter { it.hasQuestCode }.associateBy { it.code }
+
+    @Test
+    fun outlineBuildingsDontOverlapQuestBuildings() {
+        val others = all.filterNot { it.hasQuestCode }
+        assertTrue("some campus buildings without classroom data", others.isNotEmpty())
+        assertTrue("Student Life Centre is an outline", others.any { it.code == "SLC" })
+        // Every map key is unique, so no footprint is drawn twice.
+        assertEquals(all.size, all.map { it.key }.toSet().size)
+        assertTrue("every Quest code in building_codes.json with a footprint is coloured",
+            shapes.keys.containsAll(listOf("MC", "DC", "PSE", "E5", "RCH", "PHY", "STC", "SJ2", "M3")))
+    }
 
     @Test
     fun checkpointBuildingsHaveFootprintsOnCampus() {
