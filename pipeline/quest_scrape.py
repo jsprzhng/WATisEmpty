@@ -66,7 +66,9 @@ SELECTORS = {
     # Instructor (MTG_INSTR$N) is deliberately absent.
     "meeting_daytime": 'MTG_DAYTIME${n}',
     "meeting_room":    'MTG_ROOM${n}',
-    "meeting_dates":   'MTG_DATES${n}',
+    # UW's Quest puts meeting dates in the MTG_TOPIC column (confirmed 2026-12-02);
+    # if it's empty, the extractor searches the row for a date-range cell.
+    "meeting_dates":   'MTG_TOPIC${n}',
     # Messages PeopleSoft shows in-page
     "error_text":      '[id="DERIVED_CLSMSG_ERROR_TEXT"], [id="win0divDERIVED_CLSMSG_ERROR_TEXT"]',
     "alert_text":      '[id="alertmsg"], [id="ALERTMSG"], .PSERRORMSG, .ps_alert-message',
