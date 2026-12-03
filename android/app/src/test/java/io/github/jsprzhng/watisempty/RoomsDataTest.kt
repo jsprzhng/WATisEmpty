@@ -1,6 +1,7 @@
 package io.github.jsprzhng.watisempty
 
 import io.github.jsprzhng.watisempty.data.RoomsRepository
+import io.github.jsprzhng.watisempty.ui.formatGeneratedAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
