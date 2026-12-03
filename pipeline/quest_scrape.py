@@ -1,14 +1,16 @@
-"""Phase 1: scrape ONE subject's class meetings from Quest "Search for Classes".
+"""Scrape class meetings (with rooms) from Quest "Search for Classes".
 
 Personal use only. You log in yourself in the visible browser window; this
 script never sees, stores, or types your password and never touches Duo.
+One search at a time, 3-5 s random pause before each search.
 
 Collected per meeting (nothing else): course code, section, component,
 days, start/end time, start/end date, room. Instructor columns are never read.
 
 Usage (from the repo root):
-    pipeline/.venv/Scripts/python pipeline/quest_scrape.py            # ME, current term
-    pipeline/.venv/Scripts/python pipeline/quest_scrape.py --term 1271
+    pipeline/.venv/Scripts/python pipeline/quest_scrape.py                 # ME, current term
+    pipeline/.venv/Scripts/python pipeline/quest_scrape.py --term 1271 --subject CS
+    pipeline/.venv/Scripts/python pipeline/quest_scrape.py --term 1269 --all   # full sweep
 
 Results are cached in pipeline/cache/quest/<term>/<SUBJECT>.json. A cached
 subject is never scraped again; delete its file yourself to re-scrape it.
@@ -21,6 +23,7 @@ import random
 import re
 import sys
 import time
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -350,6 +353,19 @@ def stop_with_field_inventory(fr: Frame, msg: str):
     raise StopScrape(msg)
 
 
+class NotOffered(Exception):
+    """Quest doesn't list this subject for the term."""
+
+
+class TooMany(Exception):
+    """Quest refused the search because it would return too many classes."""
+
+
+# Filled in on the first search when the subject field is a dropdown, so a
+# sweep can also cover subjects Quest lists but the API doesn't.
+quest_subject_options: list[str] = []
+
+
 def set_subject(fr: Frame, page: Page, dialogs, subject: str):
     el = fr.query_selector(SELECTORS["subject_field"])
     if not el:
@@ -357,9 +373,9 @@ def set_subject(fr: Frame, page: Page, dialogs, subject: str):
     sel = f'[id="{el.get_attribute("id")}"]'
     if el.evaluate("e => e.tagName") == "SELECT":
         options = fr.eval_on_selector_all(f"{sel} option", "os => os.map(o => o.value)")
+        quest_subject_options[:] = [o for o in options if o.strip()]
         if subject not in options:
-            raise StopScrape(f"{subject!r} is not an option in the subject list "
-                             f"(options include {options[:8]})")
+            raise NotOffered(subject)
         if el.input_value() != subject:
             fr.select_option(sel, value=subject)
             wait_not_busy(fr, page, dialogs)
@@ -367,16 +383,19 @@ def set_subject(fr: Frame, page: Page, dialogs, subject: str):
         fr.fill(sel, subject)
         fr.press(sel, "Tab")          # PeopleSoft validates on blur
         wait_not_busy(fr, page, dialogs)
+        msg = page_message(fr).lower()
+        if "invalid" in msg or "not valid" in msg:
+            raise NotOffered(subject)
         if fr.input_value(sel).strip().upper() != subject:
             raise StopScrape(f"Subject box shows {fr.input_value(sel)!r} after typing {subject!r}")
 
 
-CATALOG_OP_TEXT = "greater than or equal to"
-CATALOG_MIN = "1"
+# Course Number criterion. Quest needs a 2nd criterion besides subject.
+ALL_COURSES = ("greater than or equal to", "1")
+TOO_MANY_PATTERNS = ("maximum", "exceed", "too many")
 
 
-def set_course_number_min(fr: Frame, page: Page, dialogs):
-    """Course Number: 'greater than or equal to' 1."""
+def set_course_number(fr: Frame, page: Page, dialogs, op_text: str, number: str):
     op = fr.query_selector(SELECTORS["catalog_op"])
     if not op:
         stop_with_field_inventory(fr, f"Course number operator not found: {SELECTORS['catalog_op']}")
@@ -384,10 +403,10 @@ def set_course_number_min(fr: Frame, page: Page, dialogs):
     value = fr.eval_on_selector_all(
         f"{op_sel} option",
         "(os, t) => { const o = os.find(o => o.text.trim().toLowerCase() === t); "
-        "return o ? o.value : null; }", CATALOG_OP_TEXT)
+        "return o ? o.value : null; }", op_text)
     if value is None:
         texts = fr.eval_on_selector_all(f"{op_sel} option", "os => os.map(o => o.text.trim())")
-        raise StopScrape(f"No {CATALOG_OP_TEXT!r} option in course number operator (has {texts})")
+        raise StopScrape(f"No {op_text!r} option in course number operator (has {texts})")
     if op.input_value() != value:
         fr.select_option(op_sel, value=value)
         wait_not_busy(fr, page, dialogs)
@@ -396,20 +415,21 @@ def set_course_number_min(fr: Frame, page: Page, dialogs):
     if not box:
         stop_with_field_inventory(fr, f"Course number box not found: {SELECTORS['catalog_nbr']}")
     box_sel = f'[id="{box.get_attribute("id")}"]'
-    fr.fill(box_sel, CATALOG_MIN)
+    fr.fill(box_sel, number)
     fr.press(box_sel, "Tab")
     wait_not_busy(fr, page, dialogs)
-    if fr.input_value(box_sel).strip() != CATALOG_MIN:
-        raise StopScrape(f"Course number box shows {fr.input_value(box_sel)!r} after typing 1")
+    if fr.input_value(box_sel).strip() != number:
+        raise StopScrape(f"Course number box shows {fr.input_value(box_sel)!r} after typing {number!r}")
 
 
-def run_search(page: Page, dialogs: list[str], term: str, subject: str) -> list[dict]:
+def run_search(page: Page, dialogs: list[str], term: str, subject: str,
+               catalog: tuple[str, str] = ALL_COURSES) -> list[dict]:
     fr = open_class_search(page, dialogs)
     select_value(fr, page, dialogs, "term_select", term)
     fr = find_frame(page, SELECTORS["subject_field"]) or find_frame(
         page, SELECTORS["term_select"]) or fr
     set_subject(fr, page, dialogs, subject)
-    set_course_number_min(fr, page, dialogs)
+    set_course_number(fr, page, dialogs, *catalog)
 
     box = fr.query_selector(SELECTORS["open_only_box"])
     if not box:
@@ -445,6 +465,8 @@ def run_search(page: Page, dialogs: list[str], term: str, subject: str) -> list[
         if msg:
             if any(p in msg.lower() for p in NO_RESULTS_PATTERNS):
                 return []
+            if any(p in msg.lower() for p in TOO_MANY_PATTERNS):
+                raise TooMany(msg)
             raise StopScrape(f"Quest showed a message instead of results: {msg!r}")
     raise StopScrape("No results appeared within a minute")
 
@@ -506,38 +528,128 @@ def print_table(rows: list[dict]):
         print("  ".join(vals))
 
 
+def save_subject(term: str, subject: str, raw: list[dict], status: str) -> Path:
+    cache_file = QUEST_CACHE / term / f"{subject}.json"
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    cache_file.write_text(json.dumps({
+        "scrapedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "term": term, "subject": subject, "status": status, "sections": raw},
+        indent=1), encoding="utf-8")
+    return cache_file
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--term", help="term code (default: /v3/Terms/current)")
-    ap.add_argument("--subject", default="ME",
-                    help="Phase 1 allows exactly one subject (default ME)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--subject", default="ME", help="search one subject (default ME)")
+    mode.add_argument("--all", action="store_true",
+                      help="sweep every subject; cached subjects are skipped")
     args = ap.parse_args()
 
     api = UWApi()
     term = args.term or api.get("Terms/current")["termCode"]
-    subjects = {s["code"] for s in api.get("Subjects")}
+    api_subjects = sorted({s["code"].strip().upper() for s in api.get("Subjects")})
+
+    if args.all:
+        sweep(api, term, api_subjects)
+        return
+
     subject = args.subject.upper()
-    if subject not in subjects:
+    if subject not in api_subjects:
         sys.exit(f"{subject} is not in /v3/Subjects")
     print(f"Term {term}, subject {subject}")
-
     cache_file = QUEST_CACHE / term / f"{subject}.json"
     if cache_file.exists():
         print(f"Using cached results from {cache_file} (delete it to re-scrape).")
         report(json.loads(cache_file.read_text(encoding="utf-8"))["sections"])
         return
-
-    def save_and_report(raw: list[dict]):
-        # Runs while the browser is still open, so nothing is lost if the
-        # window or terminal is closed afterwards.
-        cache_file.parent.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps({
-            "scrapedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "term": term, "subject": subject, "sections": raw}, indent=1), encoding="utf-8")
-        print(f"\nSaved {len(raw)} sections to {cache_file}")
+    with quest_session() as (page, dialogs):
+        raw = run_search(page, dialogs, term, subject)
+        # Saved while the browser is still open, so closing it can't lose data.
+        print(f"\nSaved {len(raw)} sections to {save_subject(term, subject, raw, 'ok')}")
         report(raw)
+        wait_enter("Results saved (table above). The browser stays open so you can "
+                   "compare; Enter closes it.")
 
-    scrape(term, subject, save_and_report)
+
+def search_by_course(page, dialogs, term: str, subject: str, catalogs: list[str]) -> list[dict]:
+    """Fallback for subjects too big for one search: one search per course number.
+    Each course's result is cached so an interrupted run resumes."""
+    parts_dir = QUEST_CACHE / term / "_parts" / subject
+    parts_dir.mkdir(parents=True, exist_ok=True)
+    raw: list[dict] = []
+    for j, cat in enumerate(catalogs, 1):
+        part = parts_dir / f"{re.sub(r'[^A-Za-z0-9]', '_', cat)}.json"
+        if part.exists():
+            raw += json.loads(part.read_text(encoding="utf-8"))
+            continue
+        try:
+            got = run_search(page, dialogs, term, subject, ("is exactly", cat))
+        except TooMany as e:
+            raise StopScrape(f"{subject} {cat} alone is too big for one search: {e}")
+        part.write_text(json.dumps(got), encoding="utf-8")
+        print(f"      {subject} {cat}: {len(got)} sections ({j}/{len(catalogs)})")
+        raw += got
+    return raw
+
+
+def sweep(api: UWApi, term: str, api_subjects: list[str]):
+    out_dir = QUEST_CACHE / term
+    cached = lambda s: (out_dir / f"{s}.json").exists()
+    # Quest-only subjects found in earlier runs, so a resume still covers them.
+    extras_file = out_dir / "_quest_only_subjects.json"
+    known_extra = json.loads(extras_file.read_text()) if extras_file.exists() else []
+    every = sorted(set(api_subjects) | set(known_extra))
+    todo = [s for s in every if not cached(s)]
+    print(f"Term {term}: {len(api_subjects)} subjects from the API"
+          f"{f' + {len(known_extra)} Quest-only' if known_extra else ''}, "
+          f"{len(every) - len(todo)} already cached, {len(todo)} to search.")
+    if not todo:
+        print("Nothing to do. Next: python pipeline/build_rooms.py")
+        return
+
+    catalogs: dict[str, list[str]] = {}
+    for c in api.get(f"Courses/{term}"):
+        catalogs.setdefault(c["subjectCode"].strip().upper(), []).append(
+            str(c["catalogNumber"]).strip())
+
+    with quest_session() as (page, dialogs):
+        i, started = 0, time.monotonic()
+        while i < len(todo):
+            subj = todo[i]
+            i += 1
+            t0 = time.monotonic()
+            cats = sorted(set(catalogs.get(subj, [])))
+            try:
+                if (out_dir / "_parts" / subj).exists():   # resuming a split subject
+                    raise TooMany("resuming per-course searches")
+                raw, status = run_search(page, dialogs, term, subj), "ok"
+            except NotOffered:
+                raw, status = [], "not offered in Quest"
+            except TooMany:
+                print(f"  {subj}: too many for one search; searching its "
+                      f"{len(cats)} course numbers one at a time")
+                raw = search_by_course(page, dialogs, term, subj, cats)
+                status = f"split into {len(cats)} course searches"
+            save_subject(term, subj, raw, status)
+
+            # Subjects Quest lists that the API doesn't: add them so nothing is missed.
+            extra = [s for s in quest_subject_options
+                     if s not in api_subjects and s not in todo and not cached(s)]
+            if extra:
+                print(f"  Quest lists {len(extra)} subject(s) missing from the API; "
+                      f"adding: {', '.join(extra)}")
+                todo += extra
+                extras_file.write_text(json.dumps(sorted(set(known_extra) | set(extra))))
+                known_extra = sorted(set(known_extra) | set(extra))
+
+            avg = (time.monotonic() - started) / i
+            eta = avg * (len(todo) - i) / 60
+            print(f"[{i}/{len(todo)}] {subj}: {len(raw)} sections ({status}, "
+                  f"{time.monotonic() - t0:.0f}s) - about {eta:.0f} min left")
+        print(f"\nSweep complete: {len(todo)} subjects saved under {out_dir}")
+        print("Next: pipeline/.venv/Scripts/python pipeline/build_rooms.py --term", term)
 
 
 def report(raw: list[dict]):
@@ -553,10 +665,12 @@ def report(raw: list[dict]):
         print(f"\n{len(warnings)} warning(s):")
         for w in warnings:
             print("  -", w)
-    print("\nPhase 1 stops here. Compare against Quest before going further.")
 
 
-def scrape(term: str, subject: str, on_results) -> None:
+@contextmanager
+def quest_session():
+    """Headed browser with the persistent profile; the user logs in by hand.
+    On StopScrape: report, leave the browser open for a look, then exit."""
     dialogs: list[str] = []
     with sync_playwright() as pw:
         ctx = pw.chromium.launch_persistent_context(str(PROFILE_DIR), headless=False)
@@ -572,15 +686,13 @@ def scrape(term: str, subject: str, on_results) -> None:
             wait_enter("Log in to Quest in the browser window (WatIAM + Duo), "
                        "until you see the Quest home page.")
             check_guards(page, dialogs)
-            raw = run_search(page, dialogs, term, subject)
+            yield page, dialogs
         except StopScrape as e:
-            print(f"\nSTOPPED: {e}\nNothing was cached. The browser stays open so you can look.")
+            print(f"\nSTOPPED: {e}\nEverything finished before this point is saved; "
+                  "run the same command again to resume.\nThe browser stays open so you can look.")
             wait_enter("Done looking?")
             ctx.close()
             sys.exit(2)
-        on_results(raw)
-        wait_enter("Results saved (table above). The browser stays open so you can compare; "
-                   "Enter closes it.")
         ctx.close()
 
 
@@ -588,4 +700,4 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit("\nInterrupted.")
+        sys.exit("\nInterrupted. Finished subjects are saved; run again to resume.")
