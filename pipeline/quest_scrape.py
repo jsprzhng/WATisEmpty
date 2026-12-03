@@ -49,6 +49,10 @@ SELECTORS = {
     "subject_field":   'select[id^="SSR_CLSRCH_WRK_SUBJECT"], '
                        'input[type="text"][id^="SSR_CLSRCH_WRK_SUBJECT"]',
     "open_only_box":   'input[type="checkbox"][id^="SSR_CLSRCH_WRK_SSR_OPEN_ONLY"]',
+    # Course Number criterion (Quest needs a 2nd criterion besides subject):
+    # operator dropdown set to "greater than or equal to", number box set to 1.
+    "catalog_op":      'select[id^="SSR_CLSRCH_WRK_SSR_EXACT_MATCH1"]',
+    "catalog_nbr":     'input[type="text"][id^="SSR_CLSRCH_WRK_CATALOG_NBR"]',
     "search_button":   '[id="CLASS_SRCH_WRK2_SSR_PB_CLASS_SRCH"]',
     # PeopleSoft "processing" spinner shown during postbacks
     "busy":            '[id="WAIT_win0"], [id="processing"]',
@@ -361,12 +365,45 @@ def set_subject(fr: Frame, page: Page, dialogs, subject: str):
             raise StopScrape(f"Subject box shows {fr.input_value(sel)!r} after typing {subject!r}")
 
 
+CATALOG_OP_TEXT = "greater than or equal to"
+CATALOG_MIN = "1"
+
+
+def set_course_number_min(fr: Frame, page: Page, dialogs):
+    """Course Number: 'greater than or equal to' 1."""
+    op = fr.query_selector(SELECTORS["catalog_op"])
+    if not op:
+        stop_with_field_inventory(fr, f"Course number operator not found: {SELECTORS['catalog_op']}")
+    op_sel = f'[id="{op.get_attribute("id")}"]'
+    value = fr.eval_on_selector_all(
+        f"{op_sel} option",
+        "(os, t) => { const o = os.find(o => o.text.trim().toLowerCase() === t); "
+        "return o ? o.value : null; }", CATALOG_OP_TEXT)
+    if value is None:
+        texts = fr.eval_on_selector_all(f"{op_sel} option", "os => os.map(o => o.text.trim())")
+        raise StopScrape(f"No {CATALOG_OP_TEXT!r} option in course number operator (has {texts})")
+    if op.input_value() != value:
+        fr.select_option(op_sel, value=value)
+        wait_not_busy(fr, page, dialogs)
+
+    box = fr.query_selector(SELECTORS["catalog_nbr"])
+    if not box:
+        stop_with_field_inventory(fr, f"Course number box not found: {SELECTORS['catalog_nbr']}")
+    box_sel = f'[id="{box.get_attribute("id")}"]'
+    fr.fill(box_sel, CATALOG_MIN)
+    fr.press(box_sel, "Tab")
+    wait_not_busy(fr, page, dialogs)
+    if fr.input_value(box_sel).strip() != CATALOG_MIN:
+        raise StopScrape(f"Course number box shows {fr.input_value(box_sel)!r} after typing 1")
+
+
 def run_search(page: Page, dialogs: list[str], term: str, subject: str) -> list[dict]:
     fr = open_class_search(page, dialogs)
     select_value(fr, page, dialogs, "term_select", term)
     fr = find_frame(page, SELECTORS["subject_field"]) or find_frame(
         page, SELECTORS["term_select"]) or fr
     set_subject(fr, page, dialogs, subject)
+    set_course_number_min(fr, page, dialogs)
 
     box = fr.query_selector(SELECTORS["open_only_box"])
     if not box:
