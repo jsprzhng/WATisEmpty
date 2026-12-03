@@ -52,6 +52,42 @@ sealed interface DayInfo {
 
 fun buildingOf(room: String): String = room.trim().substringBefore(' ')
 
+/** A span of time within one day, [start, end). */
+data class TimeRange(val start: LocalTime, val end: LocalTime) {
+    val minutes: Long get() = Duration.between(start, end).toMinutes()
+}
+
+/** Bookings merged into continuous busy spans (overlapping or back-to-back classes join). */
+fun busySpans(bookings: List<Booking>): List<TimeRange> {
+    val out = mutableListOf<TimeRange>()
+    for (b in bookings.sortedBy { it.start }) {
+        val last = out.lastOrNull()
+        if (last != null && !b.start.isAfter(last.end)) {
+            if (b.end.isAfter(last.end)) out[out.lastIndex] = last.copy(end = b.end)
+        } else out += TimeRange(b.start, b.end)
+    }
+    return out
+}
+
+/** Times between [from] and [to] with no scheduled class (the timeline's free gaps). */
+fun freeGaps(bookings: List<Booking>, from: LocalTime = DAY_START, to: LocalTime = DAY_END): List<TimeRange> {
+    val gaps = mutableListOf<TimeRange>()
+    var cursor = from
+    for (span in busySpans(bookings)) {
+        if (span.start.isAfter(cursor)) gaps += TimeRange(cursor, minOf(span.start, to))
+        if (span.end.isAfter(cursor)) cursor = span.end
+        if (!cursor.isBefore(to)) break
+    }
+    if (cursor.isBefore(to)) gaps += TimeRange(cursor, to)
+    return gaps.filter { it.start.isBefore(it.end) }
+}
+
+/** Monday..Sunday of the week containing [date] (the Room detail day picker's range). */
+fun weekOf(date: LocalDate): List<LocalDate> {
+    val monday = date.minusDays((date.dayOfWeek.value - 1).toLong())
+    return List(7) { monday.plusDays(it.toLong()) }
+}
+
 /** Per-building counts for the map colours and badges. */
 data class BuildingSummary(val code: String, val free: Int, val busy: Int) {
     val hasFreeRoom: Boolean get() = free > 0

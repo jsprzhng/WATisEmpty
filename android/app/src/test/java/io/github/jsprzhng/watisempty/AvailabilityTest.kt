@@ -7,6 +7,11 @@ import io.github.jsprzhng.watisempty.logic.Availability
 import io.github.jsprzhng.watisempty.logic.DayInfo
 import io.github.jsprzhng.watisempty.logic.RoomStatus
 import io.github.jsprzhng.watisempty.logic.TORONTO
+import io.github.jsprzhng.watisempty.logic.Booking
+import io.github.jsprzhng.watisempty.logic.TimeRange
+import io.github.jsprzhng.watisempty.logic.busySpans
+import io.github.jsprzhng.watisempty.logic.freeGaps
+import io.github.jsprzhng.watisempty.logic.weekOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -105,6 +110,28 @@ class AvailabilityTest {
         // 15:30 UTC = 10:30 EST; a phone set to Tokyo sees the same instant.
         val tokyo = ZonedDateTime.of(2026, 11, 5, 0, 30, 0, 0, ZoneId.of("Asia/Tokyo"))
         assertEquals(LocalTime.of(11, 20), busy(a.status("MC 4020", tokyo)).freeAt)
+    }
+
+    @Test
+    fun freeGapsForTimeline() {
+        val t = { s: String -> LocalTime.parse(s) }
+        // Monday in MC 4020: 10:30-11:20, 11:20-11:30, 11:30-12:20 merge into one busy span.
+        val monday = a.bookings("MC 4020", LocalDate.parse("2026-11-02"))
+        assertEquals(listOf(TimeRange(t("10:30"), t("12:20"))), busySpans(monday))
+        assertEquals(listOf(TimeRange(t("08:00"), t("10:30")), TimeRange(t("12:20"), t("22:00"))),
+            freeGaps(monday))
+        // No bookings: the whole timeline is free. Class running past the end: clipped.
+        assertEquals(listOf(TimeRange(t("08:00"), t("22:00"))), freeGaps(emptyList()))
+        val late = listOf(Booking(t("07:30"), t("08:30"), "X", "LEC"), Booking(t("21:30"), t("22:30"), "Y", "LEC"))
+        assertEquals(listOf(TimeRange(t("08:30"), t("21:30"))), freeGaps(late))
+    }
+
+    @Test
+    fun weekOfGivesMondayToSunday() {
+        val week = weekOf(LocalDate.parse("2026-11-04"))                // a Wednesday
+        assertEquals(LocalDate.parse("2026-11-02"), week.first())
+        assertEquals(LocalDate.parse("2026-11-08"), week.last())
+        assertEquals(week, weekOf(LocalDate.parse("2026-11-08")))      // Sunday stays in the same week
     }
 
     @Test
