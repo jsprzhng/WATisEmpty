@@ -83,7 +83,7 @@ fun WatIsEmptyApp(
                         Column {
                             Text("WATisEmpty", fontWeight = FontWeight.SemiBold)
                             Text(
-                                "Data from ${formatGeneratedAt(loaded.data.generatedAt, now.toInstant())}",
+                                "Data from ${formatGeneratedAt(loaded.data.generatedAt)}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
-import java.time.Instant
 
 class RoomsDataTest {
     // Unit tests run with the app module as the working directory.
@@ -35,10 +34,9 @@ class RoomsDataTest {
     }
 
     @Test
-    fun generatedAtShowsAge() {
-        val now = Instant.parse("2026-12-05T12:00:00Z")
-        assertTrue(formatGeneratedAt("2026-12-02T01:08:27Z", now).endsWith("(3 days ago)"))
-        assertTrue(formatGeneratedAt("2026-12-05T09:00:00Z", now).endsWith("(today)"))
-        assertEquals("not a date", formatGeneratedAt("not a date", now))
+    fun generatedAtShowsWaterlooDate() {
+        // 01:17 UTC on Dec 3 is 8:17 PM on Dec 2 in Waterloo.
+        assertEquals("Dec 2, 2026, 8:17 PM", formatGeneratedAt("2026-12-03T01:17:00Z"))
+        assertEquals("not a date", formatGeneratedAt("not a date"))
     }
 }
