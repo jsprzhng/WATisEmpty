@@ -499,15 +499,23 @@ def main():
     cache_file = QUEST_CACHE / term / f"{subject}.json"
     if cache_file.exists():
         print(f"Using cached results from {cache_file} (delete it to re-scrape).")
-        raw = json.loads(cache_file.read_text(encoding="utf-8"))["sections"]
-    else:
-        raw = scrape(term, subject)
+        report(json.loads(cache_file.read_text(encoding="utf-8"))["sections"])
+        return
+
+    def save_and_report(raw: list[dict]):
+        # Runs while the browser is still open, so nothing is lost if the
+        # window or terminal is closed afterwards.
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(json.dumps({
             "scrapedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "term": term, "subject": subject, "sections": raw}, indent=1), encoding="utf-8")
-        print(f"Saved {len(raw)} sections to {cache_file}")
+        print(f"\nSaved {len(raw)} sections to {cache_file}")
+        report(raw)
 
+    scrape(term, subject, save_and_report)
+
+
+def report(raw: list[dict]):
     rows, warnings = rows_from_raw(raw)
     print(f"\n{len(raw)} sections, {len(rows)} meeting rows\n")
     print_table(rows)
@@ -518,7 +526,7 @@ def main():
     print("\nPhase 1 stops here. Compare against Quest before going further.")
 
 
-def scrape(term: str, subject: str) -> list[dict]:
+def scrape(term: str, subject: str, on_results) -> None:
     dialogs: list[str] = []
     with sync_playwright() as pw:
         ctx = pw.chromium.launch_persistent_context(str(PROFILE_DIR), headless=False)
@@ -540,9 +548,10 @@ def scrape(term: str, subject: str) -> list[dict]:
             wait_enter("Done looking?")
             ctx.close()
             sys.exit(2)
-        wait_enter("Results captured. The browser stays open so you can compare.")
+        on_results(raw)
+        wait_enter("Results saved (table above). The browser stays open so you can compare; "
+                   "Enter closes it.")
         ctx.close()
-        return raw
 
 
 if __name__ == "__main__":
