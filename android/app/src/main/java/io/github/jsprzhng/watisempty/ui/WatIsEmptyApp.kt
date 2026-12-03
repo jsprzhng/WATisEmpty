@@ -1,8 +1,7 @@
 package io.github.jsprzhng.watisempty.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,11 +19,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalContext
+import io.github.jsprzhng.watisempty.data.BuildingShape
+import io.github.jsprzhng.watisempty.data.BuildingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+
 import androidx.compose.ui.unit.dp
 import io.github.jsprzhng.watisempty.R
 import io.github.jsprzhng.watisempty.data.LoadedRooms
@@ -44,6 +49,12 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
     val statuses = remember(availability, now) { availability.statuses(now) }
     val dayInfo = remember(availability, now.toLocalDate()) { availability.dayInfo(now.toLocalDate()) }
     var tab by rememberSaveable { mutableStateOf(Tab.Map) }
+    val context = LocalContext.current
+    val buildings by produceState(emptyList<BuildingShape>()) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { BuildingsRepository.load(context.applicationContext) }.getOrDefault(emptyList())
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -76,7 +87,13 @@ fun WatIsEmptyApp(loaded: LoadedRooms, now: ZonedDateTime) {
     ) { padding ->
         val content = Modifier.padding(padding)
         when (tab) {
-            Tab.Map -> MapPlaceholder(content)
+            Tab.Map -> MapScreen(
+                buildings = buildings,
+                statuses = statuses,
+                dayInfo = dayInfo,
+                onRoomClick = null,      // Room detail arrives at checkpoint 3
+                modifier = content,
+            )
             Tab.List -> ListScreen(
                 availability = availability,
                 statuses = statuses,
@@ -99,18 +116,6 @@ fun SampleDataBanner() {
             "Sample data — run the scraper",
             Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             fontWeight = FontWeight.Bold,
-        )
-    }
-}
-
-@Composable
-private fun MapPlaceholder(modifier: Modifier) {
-    Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(
-            "The campus map comes in the next build.\nUse the List tab for now.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

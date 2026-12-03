@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.osmdroid.android) // campus map, OpenStreetMap tiles (no API key)
     testImplementation(libs.junit)
     testImplementation(libs.org.json) // real org.json for JVM tests (Android's is a stub there)
     androidTestImplementation(platform(libs.androidx.compose.bom))

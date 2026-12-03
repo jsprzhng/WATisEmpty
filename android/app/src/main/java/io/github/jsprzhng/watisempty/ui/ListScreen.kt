@@ -197,7 +197,7 @@ private fun SectionHeader(text: String, count: Int) {
 }
 
 @Composable
-private fun FreeRow(s: RoomStatus.Free, onClick: (() -> Unit)?) {
+internal fun FreeRow(s: RoomStatus.Free, onClick: (() -> Unit)?) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -243,7 +243,7 @@ private fun BusyHeader(count: Int, expanded: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun BusyRow(s: RoomStatus.Busy, onClick: (() -> Unit)?) {
+internal fun BusyRow(s: RoomStatus.Busy, onClick: (() -> Unit)?) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -260,12 +260,12 @@ private fun BusyRow(s: RoomStatus.Busy, onClick: (() -> Unit)?) {
 }
 
 @Composable
-private fun Dot(color: androidx.compose.ui.graphics.Color) {
+internal fun Dot(color: androidx.compose.ui.graphics.Color) {
     Surface(color = color, shape = CircleShape, modifier = Modifier.size(10.dp)) {}
 }
 
 @Composable
-private fun Message(title: String, body: String?) {
+internal fun Message(title: String, body: String?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, style = MaterialTheme.typography.titleMedium)
