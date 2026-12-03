@@ -144,7 +144,9 @@ def main():
         out_rooms[room] = [
             {"days": list(d), "start": s, "end": e, "startDate": sd, "endDate": ed,
              "component": comp, "course": course}
-            for (d, s, e, sd, ed, comp, course) in sorted(rooms[room], key=lambda t: (t[3], t[1], t[6]))]
+            # Full-key sort so identical input always gives identical output.
+            for (d, s, e, sd, ed, comp, course) in sorted(
+                rooms[room], key=lambda t: (t[3], t[1], t[2], t[6], t[5] or "", t[0], t[4]))]
 
     doc = {
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
