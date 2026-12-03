@@ -45,8 +45,10 @@ CLASS_SEARCH_URL = (f"https://{QUEST_HOST}/psc/SS/ACADEMIC/SA/c/"
 SELECTORS = {
     # Search form
     "term_select":     '[id="CLASS_SRCH_WRK2_STRM$35$"]',
-    "subject_select":  '[id="SSR_CLSRCH_WRK_SUBJECT_SRCH$0"]',
-    "open_only_box":   '[id="SSR_CLSRCH_WRK_SSR_OPEN_ONLY$3"]',
+    # Subject may be a dropdown (..._SUBJECT_SRCH$n) or a text box (..._SUBJECT$n)
+    "subject_field":   'select[id^="SSR_CLSRCH_WRK_SUBJECT"], '
+                       'input[type="text"][id^="SSR_CLSRCH_WRK_SUBJECT"]',
+    "open_only_box":   'input[type="checkbox"][id^="SSR_CLSRCH_WRK_SSR_OPEN_ONLY"]',
     "search_button":   '[id="CLASS_SRCH_WRK2_SSR_PB_CLASS_SRCH"]',
     # PeopleSoft "processing" spinner shown during postbacks
     "busy":            '[id="WAIT_win0"], [id="processing"]',
@@ -307,21 +309,77 @@ def select_value(fr: Frame, page: Page, dialogs, key: str, value: str):
         wait_not_busy(fr, page, dialogs)
 
 
+FIELD_INVENTORY_JS = """
+() => {
+  const label = el => {
+    const l = el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+    return (l ? l.innerText : (el.getAttribute("aria-label") || el.title || "")).trim().slice(0, 40);
+  };
+  const out = [];
+  for (const el of document.querySelectorAll("select, input, button, textarea")) {
+    if (!el.id || el.type === "hidden") continue;
+    let extra = "";
+    if (el.tagName === "SELECT")
+      extra = Array.from(el.options).slice(0, 4).map(o => o.value + "=" + o.text.trim().slice(0, 15)).join(" | ");
+    out.push(`${el.tagName.toLowerCase()}${el.type ? "[" + el.type + "]" : ""}  id=${el.id}  label=${JSON.stringify(label(el))}  ${extra}`);
+  }
+  return out.slice(0, 80);
+}
+"""
+
+
+def stop_with_field_inventory(fr: Frame, msg: str):
+    """Print the search form's own field IDs/labels (no personal data) and stop."""
+    try:
+        fields = fr.evaluate(FIELD_INVENTORY_JS)
+    except PWError as e:
+        fields = [f"(could not list fields: {e})"]
+    print("\nForm fields on the class search page (send this to fix the selectors):")
+    for f in fields:
+        print("   ", f)
+    raise StopScrape(msg)
+
+
+def set_subject(fr: Frame, page: Page, dialogs, subject: str):
+    el = fr.query_selector(SELECTORS["subject_field"])
+    if not el:
+        stop_with_field_inventory(fr, f"Subject field not found: {SELECTORS['subject_field']}")
+    sel = f'[id="{el.get_attribute("id")}"]'
+    if el.evaluate("e => e.tagName") == "SELECT":
+        options = fr.eval_on_selector_all(f"{sel} option", "os => os.map(o => o.value)")
+        if subject not in options:
+            raise StopScrape(f"{subject!r} is not an option in the subject list "
+                             f"(options include {options[:8]})")
+        if el.input_value() != subject:
+            fr.select_option(sel, value=subject)
+            wait_not_busy(fr, page, dialogs)
+    else:
+        fr.fill(sel, subject)
+        fr.press(sel, "Tab")          # PeopleSoft validates on blur
+        wait_not_busy(fr, page, dialogs)
+        if fr.input_value(sel).strip().upper() != subject:
+            raise StopScrape(f"Subject box shows {fr.input_value(sel)!r} after typing {subject!r}")
+
+
 def run_search(page: Page, dialogs: list[str], term: str, subject: str) -> list[dict]:
     fr = open_class_search(page, dialogs)
     select_value(fr, page, dialogs, "term_select", term)
-    fr = find_frame(page, SELECTORS["subject_select"]) or fr
-    select_value(fr, page, dialogs, "subject_select", subject)
+    fr = find_frame(page, SELECTORS["subject_field"]) or find_frame(
+        page, SELECTORS["term_select"]) or fr
+    set_subject(fr, page, dialogs, subject)
 
     box = fr.query_selector(SELECTORS["open_only_box"])
     if not box:
-        raise StopScrape(f"'Open classes only' checkbox not found: {SELECTORS['open_only_box']}")
+        stop_with_field_inventory(
+            fr, f"'Open classes only' checkbox not found: {SELECTORS['open_only_box']}")
     if box.is_checked():
         box.uncheck()
         wait_not_busy(fr, page, dialogs)
     if fr.query_selector(SELECTORS["open_only_box"]).is_checked():
         raise StopScrape("'Open classes only' is still checked after unchecking it")
 
+    if not fr.query_selector(SELECTORS["search_button"]):
+        stop_with_field_inventory(fr, f"Search button not found: {SELECTORS['search_button']}")
     pause_between_searches()
     fr.click(SELECTORS["search_button"])
 
