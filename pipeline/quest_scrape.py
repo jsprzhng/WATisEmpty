@@ -176,6 +176,10 @@ def split_cell(text: str) -> list[str]:
     return [ln.strip() for ln in text.replace("\xa0", " ").splitlines() if ln.strip()]
 
 
+def is_tba_room(room: str | None) -> bool:
+    return not room or room.strip().upper() == "TBA"
+
+
 def rows_from_raw(raw_sections: list[dict]) -> tuple[list[dict], list[str]]:
     """Turn raw cell text into meeting rows. Returns (rows, warnings)."""
     rows, warnings = [], []
@@ -186,7 +190,7 @@ def rows_from_raw(raw_sections: list[dict]) -> tuple[list[dict], list[str]]:
         rooms = split_cell(sec["room"])
         dates = split_cell(sec["dates"])
         n = max(len(daytimes), len(rooms), len(dates), 1)
-        if not (len(daytimes) == len(rooms) == len(dates)):
+        if not (len(daytimes) == len(rooms) == len(dates)) and not all(map(is_tba_room, rooms)):
             warnings.append(f"{course} {component} {section}: cell line counts differ "
                             f"(daytime={len(daytimes)}, room={len(rooms)}, dates={len(dates)})")
         if course is None or section is None:
@@ -537,8 +541,10 @@ def main():
 
 
 def report(raw: list[dict]):
-    rows, warnings = rows_from_raw(raw)
-    print(f"\n{len(raw)} sections, {len(rows)} meeting rows")
+    all_rows, warnings = rows_from_raw(raw)
+    rows = [r for r in all_rows if not is_tba_room(r["room"])]
+    print(f"\n{len(raw)} sections, {len(rows)} meeting rows "
+          f"({len(all_rows) - len(rows)} with TBA/blank room ignored)")
     date_ids = {re.sub(r"\$\d+$", "$N", s.get("datesFieldId") or "") for s in raw}
     date_ids.discard("")
     print(f"Dates read from: {', '.join(sorted(date_ids)) if date_ids else 'NOT FOUND on the results page'}\n")
