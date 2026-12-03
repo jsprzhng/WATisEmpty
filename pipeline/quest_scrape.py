@@ -445,14 +445,33 @@ def run_search(page: Page, dialogs: list[str], term: str, subject: str) -> list[
 
 EXTRACT_JS = """
 ([headerSel, sectionSel, dt, rm, ds]) => {
-  const out = []; let header = "";
+  const out = []; let header = ""; const seen = new Set();
   const txt = id => { const e = document.getElementById(id); return e ? e.innerText : ""; };
+  const DATE_RANGE = /\\d{1,4}[\\/.-]\\d{1,2}[\\/.-]\\d{1,4}\\s*-\\s*\\d{1,4}[\\/.-]/;
   for (const el of document.querySelectorAll(headerSel + "," + sectionSel)) {
     if (el.matches(headerSel)) { header = el.innerText.split("\\n")[0]; continue; }
     const n = el.id.split("$").pop();
+    if (seen.has(n)) continue;          // link + wrapper share the same index
+    seen.add(n);
+    const dtId = dt.replace("{n}", n);
+    let datesId = ds.replace("{n}", n), dates = txt(datesId);
+    if (!dates.trim()) {
+      // Find the results row that holds this section's day/time cell, then the
+      // innermost id'd cell in it whose text is a date range. Instructor cells
+      // are skipped and never read.
+      datesId = "";
+      let row = el;
+      while (row && !(row.tagName === "TR" && row.querySelector(`[id="${dtId}"]`)))
+        row = row.parentElement;
+      if (row) for (const c of row.querySelectorAll("[id]")) {
+        if (c.id.startsWith("MTG_INSTR") || c.querySelector("[id]")) continue;
+        const t = c.innerText || "";
+        if (DATE_RANGE.test(t)) { dates = t; datesId = c.id; break; }
+      }
+    }
     out.push({courseHeader: header, sectionText: el.innerText,
-              daytime: txt(dt.replace("{n}", n)), room: txt(rm.replace("{n}", n)),
-              dates: txt(ds.replace("{n}", n))});
+              daytime: txt(dtId), room: txt(rm.replace("{n}", n)),
+              dates: dates, datesFieldId: datesId});
   }
   return out;
 }
@@ -517,7 +536,10 @@ def main():
 
 def report(raw: list[dict]):
     rows, warnings = rows_from_raw(raw)
-    print(f"\n{len(raw)} sections, {len(rows)} meeting rows\n")
+    print(f"\n{len(raw)} sections, {len(rows)} meeting rows")
+    date_ids = {re.sub(r"\$\d+$", "$N", s.get("datesFieldId") or "") for s in raw}
+    date_ids.discard("")
+    print(f"Dates read from: {', '.join(sorted(date_ids)) if date_ids else 'NOT FOUND on the results page'}\n")
     print_table(rows)
     if warnings:
         print(f"\n{len(warnings)} warning(s):")
